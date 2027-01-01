@@ -72,7 +72,7 @@ public class CompassHUD : BaseUnityPlugin
         enabledCompass = Config.Bind("General", "Enabled", true, "Enable Compass HUD");
         showDegrees = Config.Bind("General", "Show Degrees", true, "Show heading degrees on tape");
         showLetters = Config.Bind("General", "Show Letters", true, "Show heading letters on tape");
-        language = Config.Bind("General", "Language", 0, "0 = Auto, 1 = English, 2 = Russian");
+        language = Config.Bind("General", "Language", 0, "0 = Auto, 1 = English, 2 = Russian, 3 = Korean");
         scale = Config.Bind("Appearance", "Scale", 1.0f, "Compass scale");
         opacity = Config.Bind("Appearance", "Opacity", 0.9f, "Compass opacity");
         toggleKey = Config.Bind("General", "Toggle Hotkey", KeyCode.F8, "Button to toggle compass visibility");
@@ -322,24 +322,30 @@ public class CompassHUD : BaseUnityPlugin
     private string LocalizeAndCleanName(string rawName, string fallbackSearchText = "", bool isTransit = false)
     {
         if (string.IsNullOrEmpty(rawName)) rawName = fallbackSearchText;
-        if (string.IsNullOrEmpty(rawName)) return "Exit";
-        bool ru = "Exit".Localized().ToLower().Contains("выход");
+        int lang = DisplayLanguage();
+        bool ko = lang == 3, ru = lang == 2;
+        if (string.IsNullOrEmpty(rawName)) return ko ? "탈출구" : ru ? "Выход" : "Exit";
 
-        string lower = rawName.ToLower() + " " + fallbackSearchText.ToLower();
-        if (isTransit || lower.Contains("transit") || lower.Contains("transfer") || lower.Contains("to_"))
+        string lower = rawName.ToLowerInvariant() + " " + (fallbackSearchText ?? "").ToLowerInvariant();
+        if (isTransit || lower.StartsWith("tr_", StringComparison.Ordinal) || lower.Contains("transit") || lower.Contains("transfer") || lower.Contains("to_"))
         {
-            if (lower.Contains("interchange") || lower.Contains("razvjazka")) return ru ? "Переход: Развязка" : "Transit: Interchange";
-            if (lower.Contains("bigmap") || lower.Contains("customs") || lower.Contains("tamozhna")) return ru ? "Переход: Таможня" : "Transit: Customs";
-            if (lower.Contains("shoreline") || lower.Contains("bereg")) return ru ? "Переход: Берег" : "Transit: Shoreline";
-            if (lower.Contains("lighthouse") || lower.Contains("majak")) return ru ? "Переход: Маяк" : "Transit: Lighthouse";
-            if (lower.Contains("rezerv") || lower.Contains("reserve")) return ru ? "Переход: Резерв" : "Transit: Reserve";
-            if (lower.Contains("woods") || lower.Contains("les")) return ru ? "Переход: Лес" : "Transit: Woods";
-            if (lower.Contains("town") || lower.Contains("streets") || lower.Contains("ulici") || lower.Contains("streets of tarkov")) return ru ? "Переход: Улицы Таркова" : "Transit: Streets";
-            if (lower.Contains("sandbox") || lower.Contains("groundzero") || lower.Contains("epicentr") || lower.Contains("ground zero") || lower.Contains("epi")) return ru ? "Переход: Эпицентр" : "Transit: Ground Zero";
-            if (lower.Contains("factory") || lower.Contains("zavod")) return ru ? "Переход: Завод" : "Transit: Factory";
-            if (lower.Contains("terminal")) return ru ? "Переход: Терминал" : "Transit: Terminal";
-            if (lower.Contains("lab")) return ru ? "Переход: Лаборатория" : "Transit: Laboratory";
-            return ru ? "Переход" : "Transit Point";
+            // Both transit IDs contain "woods" and "eol". Match the destination first.
+            if (lower.Contains("tr_eol_woods") || lower.Contains("end_of_line_to_woods"))
+                return ko ? "삼림으로 이동" : ru ? "Переход: Лес" : "Transit: Woods";
+            if (lower.Contains("end_of_line") || lower.Contains("end of the line") || lower.Contains("_eol"))
+                return ko ? "종착역으로 이동" : ru ? "Переход: Конец пути" : "Transit: End of the Line";
+            if (lower.Contains("interchange") || lower.Contains("razvjazka")) return ko ? "인터체인지로 이동" : ru ? "Переход: Развязка" : "Transit: Interchange";
+            if (lower.Contains("bigmap") || lower.Contains("customs") || lower.Contains("tamozhna")) return ko ? "세관으로 이동" : ru ? "Переход: Таможня" : "Transit: Customs";
+            if (lower.Contains("shoreline") || lower.Contains("bereg")) return ko ? "해안선으로 이동" : ru ? "Переход: Берег" : "Transit: Shoreline";
+            if (lower.Contains("lighthouse") || lower.Contains("majak")) return ko ? "등대로 이동" : ru ? "Переход: Маяк" : "Transit: Lighthouse";
+            if (lower.Contains("rezerv") || lower.Contains("reserve")) return ko ? "리저브로 이동" : ru ? "Переход: Резерв" : "Transit: Reserve";
+            if (lower.Contains("woods") || lower.Contains("les")) return ko ? "삼림으로 이동" : ru ? "Переход: Лес" : "Transit: Woods";
+            if (lower.Contains("town") || lower.Contains("streets") || lower.Contains("ulici") || lower.Contains("streets of tarkov")) return ko ? "타르코프 시내로 이동" : ru ? "Переход: Улицы Таркова" : "Transit: Streets";
+            if (lower.Contains("sandbox") || lower.Contains("groundzero") || lower.Contains("epicentr") || lower.Contains("ground zero") || lower.Contains("epi")) return ko ? "그라운드 제로로 이동" : ru ? "Переход: Эпицентр" : "Transit: Ground Zero";
+            if (lower.Contains("factory") || lower.Contains("zavod")) return ko ? "공장으로 이동" : ru ? "Переход: Завод" : "Transit: Factory";
+            if (lower.Contains("terminal")) return ko ? "터미널로 이동" : ru ? "Переход: Терминал" : "Transit: Terminal";
+            if (lower.Contains("lab")) return ko ? "연구소로 이동" : ru ? "Переход: Лаборатория" : "Transit: Laboratory";
+            return ko ? "지역 이동 지점" : ru ? "Переход" : "Transit Point";
         }
 
         try
@@ -358,10 +364,10 @@ public class CompassHUD : BaseUnityPlugin
         }
         catch { }
 
-        if (lower.Contains("unity_free_exit")) return ru ? "Вентиляция" : "Ventilation Shaft";
-        if (lower.Contains("groundzero_secret_adaptation")) return ru ? "Кафе / Накаты" : "Scientist Taproom";
-        if (lower.Contains("scav_exit")) return ru ? "Выход для Дикого" : "Scav Exit";
-        if (lower.Contains("pmc_exit")) return ru ? "Выход для ЧВК" : "PMC Exit";
+        if (lower.Contains("unity_free_exit")) return ko ? "환기구" : ru ? "Вентиляция" : "Ventilation Shaft";
+        if (lower.Contains("groundzero_secret_adaptation")) return ko ? "과학자의 술집" : ru ? "Кафе / Накаты" : "Scientist Taproom";
+        if (lower.Contains("scav_exit")) return ko ? "스캐브 탈출구" : ru ? "Выход для Дикого" : "Scav Exit";
+        if (lower.Contains("pmc_exit")) return ko ? "PMC 탈출구" : ru ? "Выход для ЧВК" : "PMC Exit";
 
         string[] parts = rawName.Split(new char[] { '_', '-', ' ' }, StringSplitOptions.RemoveEmptyEntries);
         List<string> cleanParts = new List<string>();
@@ -427,7 +433,7 @@ public class CompassHUD : BaseUnityPlugin
 
     private string GetQuestLootItemName(Component lootItem)
     {
-        if (lootItem == null) return "Quest Item";
+        if (lootItem == null) return DisplayLanguage() == 3 ? "퀘스트 아이템" : "Quest Item";
         try
         {
             var type = lootItem.GetType();
@@ -460,7 +466,7 @@ public class CompassHUD : BaseUnityPlugin
             }
         }
         catch { }
-        return "Quest Item";
+        return DisplayLanguage() == 3 ? "퀘스트 아이템" : "Quest Item";
     }
 
     private string GetZoneId(Component trigger)
@@ -655,7 +661,7 @@ public class CompassHUD : BaseUnityPlugin
             {
                 if (comp != null && comp.gameObject.activeInHierarchy)
                 {
-                    string qName = "Quest Objective";
+                    string qName = DisplayLanguage() == 3 ? "퀘스트 목표" : "Quest Objective";
                     bool isLoot = IsQuestLootItem(comp);
 
                     if (isLoot)
@@ -739,6 +745,8 @@ public class CompassHUD : BaseUnityPlugin
         if (Camera.current == null)
             return;
 
+        UpdateCompassFont();
+
         float centerX = Screen.width / 2f;
         float width = 900f * scale.Value;
         bool markersActive = showExtractions.Value || showTransits.Value || showQuests.Value;
@@ -810,7 +818,6 @@ public class CompassHUD : BaseUnityPlugin
         if (showCentralIndicator.Value)
         {
             string centralText = "";
-            bool ru = language.Value == 2 || (language.Value == 0 && "Exit".Localized().ToLower().Contains("выход"));
 
             if (closestCenterTarget != null && closestDeltaAngle < 3.5f)
             {
@@ -819,15 +826,13 @@ public class CompassHUD : BaseUnityPlugin
             else
             {
                 float[] majorAngles = { 0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f };
-                string[] majorNamesEn = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-                string[] majorNamesRu = { "С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ" };
 
                 bool isPointingAtLetter = false;
                 for (int i = 0; i < majorAngles.Length; i++)
                 {
                     if (Mathf.Abs(Mathf.DeltaAngle(normYaw, majorAngles[i])) <= 3.5f)
                     {
-                        centralText = ru ? majorNamesRu[i] : majorNamesEn[i];
+                        centralText = GetDirection(majorAngles[i]);
                         isPointingAtLetter = true;
                         break;
                     }
@@ -1039,20 +1044,50 @@ public class CompassHUD : BaseUnityPlugin
         }
     }
 
+    private static readonly string[] English = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+    private static readonly string[] Russian = { "С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ" };
+    private static readonly string[] Korean = { "북", "북동", "동", "남동", "남", "남서", "서", "북서" };
+    private Font koreanFont;
+    private bool usingKoreanFont;
+    private int cachedFrame = -1;
+    private int automaticLanguage;
+
+    private int DisplayLanguage()
+    {
+        if (language.Value != 0) return language.Value;
+        if (cachedFrame == Time.frameCount) return automaticLanguage;
+        cachedFrame = Time.frameCount;
+        string exit = "Exit".Localized() ?? "";
+        automaticLanguage = exit.Any(c => c >= '가' && c <= '힣') ? 3 :
+            exit.IndexOf("выход", StringComparison.OrdinalIgnoreCase) >= 0 ? 2 : 1;
+        return automaticLanguage;
+    }
+
+    private void UpdateCompassFont()
+    {
+        bool korean = DisplayLanguage() == 3;
+        if (korean == usingKoreanFont) return;
+
+        // The default IMGUI font does not always include Hangul.
+        if (korean && koreanFont == null)
+        {
+            koreanFont = Font.CreateDynamicFontFromOSFont(
+                new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic" }, 26);
+        }
+
+        usingKoreanFont = korean;
+        compassStyle.font = centralDegreeStyle.font = distanceStyle.font = korean ? koreanFont : null;
+    }
+
+    private void OnDestroy()
+    {
+        if (koreanFont != null) Destroy(koreanFont);
+    }
+
     private string GetDirection(float angle)
     {
-        bool ru = language.Value == 2 || (language.Value == 0 && "Exit".Localized().ToLower().Contains("выход"));
-
-        if (angle >= 337.5f || angle < 22.5f) return ru ? "С" : "N";
-        if (angle >= 22.5f && angle < 67.5f) return ru ? "СВ" : "NE";
-        if (angle >= 67.5f && angle < 112.5f) return ru ? "В" : "E";
-        if (angle >= 112.5f && angle < 157.5f) return ru ? "ЮВ" : "SE";
-        if (angle >= 157.5f && angle < 202.5f) return ru ? "Ю" : "S";
-        if (angle >= 202.5f && angle < 247.5f) return ru ? "ЮЗ" : "SW";
-        if (angle >= 247.5f && angle < 292.5f) return ru ? "З" : "W";
-        if (angle >= 292.5f && angle < 337.5f) return ru ? "СЗ" : "NW";
-
-        return "";
+        var names = DisplayLanguage() switch { 3 => Korean, 2 => Russian, _ => English };
+        return names[Mathf.FloorToInt(Mathf.Repeat(angle + 22.5f, 360f) / 45f) % 8];
     }
 
     private float Normalize(float value)
